@@ -488,9 +488,34 @@ copyinstr(pagetable_t pagetable, char *dst, uint64 srcva, uint64 max)
 
 
 #ifdef LAB_PGTBL
+// Recursively print the valid PTEs of one page-table page.
+// level: 2 = root, 1 = middle, 0 = leaf level.
+// va_base: virtual address covered by entry 0 of this page.
+static void
+vmprint_level(pagetable_t pagetable, int level, uint64 va_base)
+{
+  for(int i = 0; i < 512; i++){
+    pte_t pte = pagetable[i];
+    if((pte & PTE_V) == 0)
+      continue;
+
+    uint64 va = va_base + ((uint64)i << PXSHIFT(level));
+    uint64 pa = PTE2PA(pte);
+
+    for(int d = 2; d >= level; d--)
+      printf(" ..");
+    printf("%p: pte %p pa %p\n", (void*)va, (void*)pte, (void*)pa);
+
+    // Non-leaf PTE (no R/W/X bits): descend to the next level.
+    if((pte & (PTE_R|PTE_W|PTE_X)) == 0 && level > 0)
+      vmprint_level((pagetable_t)pa, level - 1, va);
+  }
+}
+
 void
 vmprint(pagetable_t pagetable) {
-  // your code here
+  printf("page table %p\n", pagetable);
+  vmprint_level(pagetable, 2, 0);
 }
 #endif
 
